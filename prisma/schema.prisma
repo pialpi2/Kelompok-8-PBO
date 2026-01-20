@@ -1,13 +1,237 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
-  provider = "prisma-client"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  user_id       Int       @id @default(autoincrement())
+  name          String?
+  email         String?
+  phone         String?
+  password_hash String?
+  role          String?
+  is_anonymous  Boolean?
+  created_at    DateTime?
+
+  counselors  Counselors[]
+  pharmacies  Pharmacies[]
+  admin       Admin[]
+  sessions    Sessions[]
+  messages    Message[]
+  comments    Comment[]
+  ratings     Rating[]
+  medications Medications[]
+  payments    Payments[]
+  notes       CounselorNote[]
+
+  @@map("user")
+}
+
+model Counselors {
+  counselors_id  Int       @id @default(autoincrement())
+  user_id        Int?
+  license        Int?
+  specialization String?
+  bio            String?
+  rating_avg     Decimal?
+  availability   String?
+  created_at     DateTime?
+
+  user     User?           @relation(fields: [user_id], references: [user_id])
+  sessions Sessions[]
+  notes    CounselorNote[]
+  ratings  Rating[]
+
+  @@map("counselors")
+}
+
+model Sessions {
+  sessions_id  Int       @id @default(autoincrement())
+  user_id      Int?
+  counselor_id Int?
+  type         String?
+  scheduled_at DateTime?
+  started_at   DateTime?
+  ended_at     DateTime?
+  status       String?
+
+  user          User?           @relation(fields: [user_id], references: [user_id])
+  counselor     Counselors?     @relation(fields: [counselor_id], references: [counselors_id])
+  messages      Message[]
+  prescriptions Prescriptions[]
+  payments      Payments[]
+  ratings       Rating[]
+  notes         CounselorNote[]
+
+  @@map("sessions")
+}
+
+model Message {
+  message_id     Int       @id @default(autoincrement())
+  sessions_id    Int?
+  sender_user_id Int?
+  content        String?
+  sent_at        DateTime?
+  encrypted_flag Boolean?
+
+  session Sessions? @relation(fields: [sessions_id], references: [sessions_id])
+  sender  User?     @relation(fields: [sender_user_id], references: [user_id])
+
+  @@map("message")
+}
+
+model CounselorNote {
+  note_id      Int       @id @default(autoincrement())
+  sessions_id  Int?
+  counselor_id Int?
+  user_id      Int?
+  note_text    String?
+  private_flag Boolean?
+  created_at   DateTime?
+
+  session   Sessions?   @relation(fields: [sessions_id], references: [sessions_id])
+  counselor Counselors? @relation(fields: [counselor_id], references: [counselors_id])
+  user      User?       @relation(fields: [user_id], references: [user_id])
+
+  @@map("counsoler_note")
+}
+
+model Rating {
+  rating_id    Int       @id @default(autoincrement())
+  session_id   Int?
+  user_id      Int?
+  counselor_id Int?
+  score        Int?
+  review       String?
+  created_at   DateTime?
+
+  session   Sessions?   @relation(fields: [session_id], references: [sessions_id])
+  user      User?       @relation(fields: [user_id], references: [user_id])
+  counselor Counselors? @relation(fields: [counselor_id], references: [counselors_id])
+
+  @@map("rating")
+}
+
+model Admin {
+  admin_id    Int   @id @default(autoincrement())
+  user_id     Int?
+  permissions Json?
+
+  user     User?     @relation(fields: [user_id], references: [user_id])
+  articles Article[]
+
+  @@map("admin")
+}
+
+model Article {
+  article_id   Int       @id @default(autoincrement())
+  title        String?
+  body         String?
+  admin_id     Int?
+  tags         String?
+  published_at DateTime?
+
+  admin    Admin?    @relation(fields: [admin_id], references: [admin_id])
+  comments Comment[]
+
+  @@map("article")
+}
+
+model Comment {
+  comment_id   Int       @id @default(autoincrement())
+  article_id   Int?
+  user_id      Int?
+  content      String?
+  created_at   DateTime?
+  is_anonymous Boolean?
+
+  article Article? @relation(fields: [article_id], references: [article_id])
+  user    User?    @relation(fields: [user_id], references: [user_id])
+
+  @@map("comment")
+}
+
+model Prescriptions {
+  prescription_id Int      @id @default(autoincrement())
+  session_id      Int?
+  issued_by       Int?
+  issued_to       Int?
+  prescription    String?
+  created_at      DateTime @default(now())
+
+  session Sessions? @relation(fields: [session_id], references: [sessions_id])
+
+  @@map("prescriptions")
+}
+
+model Pharmacies {
+  pharmacy_id Int     @id @default(autoincrement())
+  name        String?
+  address     String?
+  phone       String?
+  user_id     Int?
+
+  user User? @relation(fields: [user_id], references: [user_id])
+
+  @@map("pharmacies")
+}
+
+model Payments {
+  payment_id Int      @id @default(autoincrement())
+  user_id    Int?
+  session_id Int?
+  amount     Decimal?
+  method     String?
+  status     String?
+  created_at DateTime @default(now())
+
+  user    User?     @relation(fields: [user_id], references: [user_id])
+  session Sessions? @relation(fields: [session_id], references: [sessions_id])
+
+  @@map("payments")
+}
+
+model Medications {
+  medications_id Int       @id @default(autoincrement())
+  user_id        Int
+  name           String
+  dosage         String?
+  instructions   String?
+  start_date     DateTime?
+  end_date       DateTime?
+  created_at     DateTime  @default(now())
+
+  user      User                  @relation(fields: [user_id], references: [user_id])
+  schedules MedicationSchedules[]
+
+  @@map("medications")
+}
+
+model MedicationSchedules {
+  schedule_id   Int      @id @default(autoincrement())
+  medication_id Int
+  time          DateTime
+  frequency     String
+  created_at    DateTime @default(now())
+
+  medication Medications      @relation(fields: [medication_id], references: [medications_id])
+  logs       MedicationLogs[]
+
+  @@map("medication_schedules")
+}
+
+model MedicationLogs {
+  log_id      Int      @id @default(autoincrement())
+  schedule_id Int
+  log_time    DateTime @default(now())
+  status      String
+  note        String?
+
+  schedule MedicationSchedules @relation(fields: [schedule_id], references: [schedule_id])
+
+  @@map("medication_logs")
 }
